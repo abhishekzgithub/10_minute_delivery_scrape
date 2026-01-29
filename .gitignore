@@ -1,0 +1,9 @@
+.env
+notes.txt
+__pycache__
+*.csv
+*.log
+.vscode/
+Requirements.docx
+*.pyc
+*.xlsx

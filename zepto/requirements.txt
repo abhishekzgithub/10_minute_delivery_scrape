@@ -1,0 +1,10 @@
+playwright
+pandas
+streamlit
+supabase
+python-dotenv
+openpyxl
+plotly
+pydantic
+pytest
+pytest-asyncio
