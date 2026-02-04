@@ -27,7 +27,7 @@ async def main():
     try:
         await scraper.start()
         await scraper.human_delay(1)
-        await scraper.set_location(args.pincode)
+        clicked_label, delivery_eta = await scraper.set_location(args.pincode)
         
         # 1. Get Categories from API
         categories = await scraper.scrape_categories()
@@ -35,7 +35,7 @@ async def main():
         
         all_products: List[ProductItem] = []
         
-        # 2. Iterate Categories (L0) and Subcategories (L1)
+        # 2. Iterate Categories and Subcategories
         for cat_data in categories:
             cat_name = cat_data.get("category")
             sub_cat_name = cat_data.get("subcategory")
@@ -58,13 +58,13 @@ async def main():
                             Price=item.get("price") or "",
                             Weight_pack_size=item.get("weight") or "",
                             Delivery_ETA=scraper.delivery_eta,
-                            availability="in_stock", # Default
+                            availability=item.get("availability") or "in_stock",
                             inventory="",
                             store_id=scraper.store_id,
                             base_product_id=str(item.get("id")) if item.get("id") else "",
                             timestamp=datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                             pincode_input=args.pincode,
-                            clicked_label=""
+                            clicked_label=clicked_label
                         )
                         products.append(p)
                     except Exception as p_err:

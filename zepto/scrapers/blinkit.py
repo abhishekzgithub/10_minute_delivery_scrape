@@ -121,23 +121,37 @@ class BlinkitScraper(BaseScraper):
             await self.human_delay(2)
             
             # 4. Extract Metadata
+            location_text_val = ""
             try:
-                eta_el = await self.page.query_selector("div[class*='LocationBar__Title']")
+                eta_el = await self.page.query_selector("div.LocationBar__Title-sc-1y5v9 g-1")
+                # Fallback for ETA selector as class names might be dynamic/hashed
+                if not eta_el:
+                     eta_el = await self.page.query_selector("div[class*='LocationBar__Title']")
+
                 if eta_el:
                     text = await eta_el.inner_text()
                     match = re.search(r'(\d+\s*minutes?|mins?)', text, re.IGNORECASE)
                     if match:
                         self.delivery_eta = match.group(1).lower()
-            except Exception as e:
-                logger.warning(f"Could not extract ETA: {e}")
+                
+                # Extract Location Text (Subtitle)
+                loc_el = await self.page.query_selector("div[class*='LocationBar__Subtitle']")
+                if loc_el:
+                     location_text_val = (await loc_el.inner_text()).strip()
+                     self.clicked_label = location_text_val
 
-            logger.info(f"Location set successfully. ETA: {self.delivery_eta}")
+            except Exception as e:
+                logger.warning(f"Could not extract ETA/Location: {e}")
+
+            logger.info(f"Location set successfully. ETA: {self.delivery_eta}, Text: {location_text_val}")
+            return self.clicked_label, self.delivery_eta
 
         except Exception as e:
             logger.error(f"Error setting location: {e}")
             try:
                 await self.page.screenshot(path="location_error_blinkit.png")
             except: pass
+            return ""
     
     async def get_subcategories(self, subcategory_url):
         full_url = f"{self.base_url}{subcategory_url}"
@@ -202,7 +216,7 @@ class BlinkitScraper(BaseScraper):
                         "price": price,
                         "mrp": mrp,
                         "image": image,
-                        "out_of_stock": is_out_of_stock,
+                        "availability": "out_of_stock" if is_out_of_stock else "in_stock",
                     })
             
             logger.info(f"Extracted {len(results)} products from {subcategory_url}")
