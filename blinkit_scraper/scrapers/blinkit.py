@@ -80,61 +80,106 @@ class BlinkitScraper(BaseScraper):
             await self.human_scroll()
 
             # 1. Trigger Location Modal
-            logger.info("Clicking location trigger...")
+            # Check if modal is ALREADY open (common on first load)
+            
+            # Define selectors first
+            modal_input_xpath = "//input[@name='select-locality']"
+            modal_input_fallback = "input[placeholder*='search'], input[placeholder*='delivery location']"
+            
+            modal_open = False
             try:
-                # Random delay before clicking
-                await self.human_delay()
-                
-                trigger_selector = "div[class*='LocationBar__']"
+                if await self.page.is_visible(modal_input_xpath, timeout=2000):
+                    logger.info("Location modal is already open (Primary XPath)")
+                    modal_open = True
+                    modal_input_selector = modal_input_xpath
+                elif await self.page.is_visible(modal_input_fallback, timeout=2000):
+                     logger.info("Location modal is already open (Fallback)")
+                     modal_open = True
+                     modal_input_selector = modal_input_fallback
+            except: pass
+
+            if not modal_open:
+                logger.info("Clicking location trigger...")
                 try:
-                    await self.page.wait_for_selector(trigger_selector, timeout=5000)
-                except: pass
-
-                if await self.page.is_visible("div[class*='LocationBar__']"):
-                    try:
-                        await self.page.hover("div[class*='LocationBar__']") 
-                        await self.human_delay(0.2, 0.5)
-                        # Force click to bypass transparent overlays
-                        await self.page.click("div[class*='LocationBar__']", force=True) 
-                    except:
-                        # If hover fails, try JS click
-                        await self.page.evaluate("document.querySelector(\"div[class*='LocationBar__']\").click()")
-
-                elif await self.page.is_visible("text=Delivery in"):
-                    await self.page.click("text=Delivery in", force=True)
-                else:
-                    await self.page.click("header div[class*='Container']", force=True)
-            except Exception as e:
-                logger.warning(f"Trigger click failed: {e}")
+                    # Random delay before clicking
+                    await self.human_delay()
+                    
+                    # Strategy 1: Explicit "Delivery in" text (Most reliable)
+                    if await self.page.is_visible("text=Delivery in"):
+                        logger.info("Trigger: Found 'Delivery in' text")
+                        await self.page.click("text=Delivery in", force=True)
+                    
+                    # Strategy 2: Location Bar class
+                    elif await self.page.is_visible("div[class*='LocationBar__']"):
+                        logger.info("Trigger: Found LocationBar class")
+                        await self.page.click("div[class*='LocationBar__']", force=True)
+                        
+                    # Strategy 3: "detecting" or "location" text
+                    elif await self.page.is_visible("text=detecting"):
+                        await self.page.click("text=detecting", force=True)
+                        
+                    # Strategy 4: Fallback generic container in header
+                    else:
+                        logger.warning("Trigger: Using fallback header container")
+                        await self.page.click("header div[class*='Container']", force=True)
+                        
+                except Exception as e:
+                    logger.warning(f"Trigger click failed: {e}")
 
             # Wait for modal with smart wait
-            modal_input = "input[name='search'], input[placeholder*='search']"
-            await self.page.wait_for_selector(modal_input, state="visible", timeout=15000)
+            # Refined selectors based on research
+            # Primary: //input[@name='select-locality']
+            # Fallback: input[placeholder*='search'], input[placeholder*='delivery location']
+            
+            try:
+                # Try waiting for the specific XPath first
+                try:
+                     await self.page.wait_for_selector(modal_input_xpath, state="visible", timeout=10000)
+                     modal_input_selector = modal_input_xpath
+                except:
+                     logger.warning("Primary XPath for location input not found, trying fallbacks...")
+                     await self.page.wait_for_selector(modal_input_fallback, state="visible", timeout=10000)
+                     modal_input_selector = modal_input_fallback
+
+            except:
+                logger.error("Could not find location input field in modal")
+                raise Exception("Location modal did not open or input not found")
             
             # 2. Type pincode naturally
             logger.info(f"Typing pincode: {pincode}")
             try:
-                # Clear existing text first
-                await self.page.click(modal_input)
+                # Ensure field is clear
+                await self.page.click(modal_input_selector)
                 await self.page.keyboard.press("Control+A")
                 await self.page.keyboard.press("Backspace")
+                await self.page.wait_for_timeout(500)
                 
-                await self.human_type(modal_input, pincode)
+                await self.human_type(modal_input_selector, pincode)
                 
                 # 3. Wait for and click result
                 logger.info("Waiting for suggestions...")
-                # Improved selector: Just look for the pincode text anywhere in the list
-                suggestion_selector = f"div[class*='LocationSearchList'] div:has-text('{pincode}')"
-                try:
-                    await self.page.wait_for_selector(suggestion_selector, timeout=8000)
-                    await self.page.click(suggestion_selector, force=True)
-                except:
-                     # Fallback: click the first suggestion if specific pincode match fails
-                     logger.warning("Specific pincode match failed, clicking first suggestion...")
-                     await self.page.click("div[class*='LocationSearchList'] > div:nth-child(1)", force=True)
                 
-                await self.page.wait_for_selector(modal_input, state="hidden", timeout=5000)
-                await self.page.wait_for_timeout(2000)
+                # Strategy: Wait for the suggestion list container first
+                list_selector = "div[class*='LocationSearchList']"
+                await self.page.wait_for_selector(list_selector, timeout=10000)
+                
+                # Try to find the specific pincode in the suggestions
+                # XPath to find a div containing the pincode text inside the suggestion list
+                specific_suggestion = f"//div[contains(@class, 'LocationSearchList')]//div[contains(text(), '{pincode}')]"
+                
+                try:
+                    await self.page.wait_for_selector(specific_suggestion, timeout=5000)
+                    logger.info(f"Found exact match for {pincode}")
+                    await self.page.click(specific_suggestion, force=True)
+                except:
+                    # Fallback: Click the first item if specific match fails
+                    logger.warning(f"Specific match for {pincode} not found, clicking first suggestion")
+                    await self.page.click(f"{list_selector} > div:nth-child(1)", force=True)
+                
+                # Wait for modal to close (input disappears)
+                await self.page.wait_for_selector(modal_input_selector, state="hidden", timeout=8000)
+                await self.page.wait_for_timeout(2000) # Settling time
+                
             except Exception as e:
                 logger.warning(f"Location input interaction failed: {e}")
             

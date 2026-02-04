@@ -24,7 +24,7 @@ def setup_logger(name: str = "zepto_scraper", log_dir: str = "logs", level=loggi
     """
     # Create logs directory if it doesn't exist
     log_path = Path(log_dir)
-    log_path.mkdir(exist_ok=True)
+    log_path.mkdir(parents=True, exist_ok=True)
     
     # Create logger
     logger = logging.getLogger(name)
@@ -37,18 +37,20 @@ def setup_logger(name: str = "zepto_scraper", log_dir: str = "logs", level=loggi
     
     # Create formatters
     detailed_formatter = logging.Formatter(
-        fmt='%(asctime)s - %(name)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s',
+        fmt='%(asctime)s - %(name)s - %(levelname)s - [%(pathname)s:%(lineno)d] - %(message)s',
         datefmt='%Y-%m-%d %H:%M:%S'
     )
     
     console_formatter = logging.Formatter(
-        fmt='%(asctime)s - %(levelname)s - %(message)s',
+        fmt='%(asctime)s - %(name)s - %(levelname)s - [%(pathname)s:%(lineno)d] - %(message)s',
         datefmt='%H:%M:%S'
     )
     
     # File handler - detailed logs with rotation
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-    log_file = log_path / f"zepto_scraper_{timestamp}.log"
+    # Use the logger name as prefix
+    safe_name = name.replace(" ", "_").lower()
+    log_file = log_path / f"{safe_name}_{timestamp}.log"
     
     file_handler = logging.FileHandler(log_file, encoding='utf-8')
     file_handler.setLevel(logging.DEBUG)  # Log everything to file

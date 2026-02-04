@@ -11,7 +11,7 @@ from scrapers.models import ProductItem
 from upload_zepto_data import ZeptoDataUploader
 
 # Setup enhanced logging (console + file)
-logger = setup_logger("zepto_scraper", level=logging.INFO)
+logger = setup_logger("zepto_scraper", log_dir="logs/zepto", level=logging.INFO)
 
 async def main():
     parser = argparse.ArgumentParser()

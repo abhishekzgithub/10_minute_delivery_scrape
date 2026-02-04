@@ -1,4 +1,11 @@
 import asyncio
+import os
+import sys
+
+# Fix for Playwright on Windows: ensure HOME is set
+if sys.platform == 'win32' and 'HOME' not in os.environ and 'USERPROFILE' in os.environ:
+    os.environ['HOME'] = os.environ['USERPROFILE']
+
 from playwright.async_api import async_playwright, Page, BrowserContext
 from abc import ABC, abstractmethod
 import logging

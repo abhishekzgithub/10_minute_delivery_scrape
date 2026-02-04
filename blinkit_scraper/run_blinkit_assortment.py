@@ -14,7 +14,7 @@ async def main():
     parser = argparse.ArgumentParser(description="Blinkit Assortment Scraper")
     parser.add_argument("--pincode", type=str, default="560001", help="Pincode to set location")
     parser.add_argument("--url", type=str, default="https://blinkit.com/", help="URL to scrape. If homepage, scrapes all categories.")
-    parser.add_argument("--headless", action="store_true", help="Run in headless mode", default=True)
+    parser.add_argument("--headless", action="store_true", help="Run in headless mode", default=False)
     parser.add_argument("--no-headless", action="store_false", dest="headless", help="Run with browser UI")
     args = parser.parse_args()
 

@@ -49,7 +49,6 @@ class BaseScraper(ABC):
         
         # Try to launch system edge, then chrome, then bundled chromium
         browsers_to_try = [
-            {'channel': 'msedge'},
             {'channel': 'chrome'},
             {}, # Default bundled as fallback
         ]
